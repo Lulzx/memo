@@ -1,6 +1,6 @@
 # memo
 
-Permanent memory for agents. One log file, one projection, 150 lines of Python.
+Permanent memory for agents. One log file, one projection, 200 lines of Python.
 
 No daemon. No database. No model in the loop. No harness integration. It works
 the same under Claude Code, Codex, or a human at a shell, because it's a file
@@ -41,6 +41,11 @@ tasks, then the entire past: recent memories verbatim, older ones collapsed
 into ranges that double in size going back, each range showing the verbatim
 heads of its most salient lines. A hundred thousand memories, same budget.
 
+Every section is bounded, so the document is. Facts get a quarter of the budget
+and open tasks a sixth, freshest first; whatever overflows falls back into the
+past as an ordinary memory. Nothing is lost, only demoted — an unbounded fact
+table would otherwise grow until it was the whole document.
+
 The projection is a pure function of the log, recomputed on every read. No
 compression pass, no cache, no maintenance, no pending work, ever. Deterministic
 selection instead of model summarization, which means nothing in the document
@@ -74,7 +79,7 @@ Front-load the line. Its first words are all your future self gets.
 The log is text. The projection understands four prefixes:
 
 ```
-! key: value       a fact. latest per key wins, printed on top, never decays.
+! key: value       a fact. latest per key wins, printed on top.
 * text             an open task. stays in view until closed.
 x #id outcome      closes task #id.
 = lo-hi text       your prose summary of lines lo..hi; overrides the
@@ -123,4 +128,4 @@ right ideas (append-only truth, fixed-size recency-decaying read) and deletes
 the model-in-the-loop compression, the summary cache, and the maintenance
 protocol. All three turn out to be one salience digit and a pure function.
 
-150 lines. `python3 memo.py --help` is the manual. Just read it.
+200 lines. `python3 memo.py --help` is the manual. Just read it.
