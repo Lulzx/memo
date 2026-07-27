@@ -189,17 +189,44 @@ lower is better.
 | unfaithful lines | memo | 0 | 0 | 0 |
 | | OptMem | not checkable | | |
 
-One caveat, and it matters: OptMem's recall row was produced with a faithful
-but dumb extractive summarizer standing in for the nap LLM, so it is a lower
-bound on that row and not a result. Given OptMem holds a 5.7x finer
-granularity at 100k, a real model should close it and probably reverse it.
-Every other number is exact.
+The recall row above was produced with a dumb extractive summarizer standing in
+for the nap LLM, so it flatters memo and should be ignored. Here is the same
+comparison with OptMem's tree built for real: 226 compressions, every one of
+them a model answering OptMem's own nap prompt, over a 2,048-memory log, both
+documents at ~18.9k characters.
 
-So: memo buys out a hundred thousand LLM calls, 6x the disk, the maintenance
-protocol and the entire hallucination surface, and now reads slightly faster
-too. What it still pays is 6-8x coarser resolution into the past. Worth it if
-your agent mostly needs recent context and can grep for the rest. If you need
-to ask a sharp question about the distant past, OptMem still resolves it
-better.
+| | memo | OptMem, real compressions |
+|---|---|---|
+| recall | 0.340 | **0.693** |
+| granularity p50 | 86 | **32** |
+| memories shown verbatim | **0.433** | 0.127 |
+| probe facts misattributed | 0 | **0 of 104** |
+
+OptMem is twice as accurate, and its summaries got their attributions right
+every time. It loses nothing at all down to 32 memories per line, and only
+then falls off:
+
+| memories per line | 2 | 4 | 8 | 16 | 32 | 64 | 128 |
+|---|---|---|---|---|---|---|---|
+| probe facts retained | 6/6 | 9/9 | 19/19 | 19/19 | 22/24 | 5/28 | 5/26 |
+
+That is the honest shape of the trade, and no amount of tuning closes it: a
+verbatim 88-character fragment carries one memory, while 280 characters of
+abstraction carry thirty. Extraction cannot compete with a model at those
+ratios. memo spends its budget on showing recent memories word for word --
+three times as many as OptMem -- and buys that by going blind further back.
+If you want the distant past answered accurately, you need a model reading it,
+and that is what OptMem is for.
+
+So: memo buys out a hundred thousand LLM calls, 6x the disk and the maintenance
+protocol, and reads a little faster at any size. It pays for that in accuracy,
+by half, once a question is about the distant past.
+
+Use memo if your agent mostly needs recent context, if you want every line it
+prints to be checkable against the log, and if you would rather not run a model
+to remember. Use OptMem if the distant past has to be answered rather than
+grepped. memo's `=` convention is the middle path -- an agent writing prose
+summaries of settled eras gets abstraction where it matters -- but that puts a
+model back in the loop, which is the thing memo set out to remove.
 
 390 lines. `python3 memo.py --help` is the manual. Just read it.
