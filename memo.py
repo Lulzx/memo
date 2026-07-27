@@ -5,7 +5,11 @@ one log. one projection. everything else is a convention in the text.
 
   memo                    print your memory (bounded; run at session start)
   memo <text...>          append a memory, salience 5
-  memo <0-9> <text...>    append with salience (0=scratch, 9=core)
+  memo <0-9> <text...>    append with salience. graded against the rest of your
+                          log, not an absolute scale: in practice 5 (routine,
+                          worth finding again) to 9 (must outlive everything).
+                          spread the digits -- if everything is 8+, nothing is.
+                          only the first 88 chars reach the deep past.
   grep <re> $MEMO_LOG     search. you have grep.
 
 conventions the projection understands (they're just text):
@@ -117,17 +121,38 @@ def plain(es, done, demoted):
 
 
 def gist(bucket, allow):
-    """deterministic extract: top-salience fragment heads, newest first on ties."""
-    best = sorted(bucket, key=lambda e: (-e["sal"], -e["i"]))
+    """deterministic extract: the most salient head of each slice of the range.
+
+    sorting the whole range by salience looks right and isn't: once a log has
+    any depth, hundreds of lines tie at the top digit, the tie breaks on
+    recency, and every head comes from the range's newest edge -- the older
+    nine tenths of a range are unreachable at any salience. so cut the range
+    into as many slices as there is room for heads, and take the best of each.
+    same budget, same determinism, coverage across the whole span.
+    """
+    k = max(1, min(len(bucket), allow // (FRAG + 14)))
+    picked, seen = [], set()
+    for s in range(k):
+        sl = bucket[len(bucket) * s // k: len(bucket) * (s + 1) // k]
+        if sl:
+            e = max(sl, key=lambda e: (e["sal"], e["i"]))  # ties: newest in slice
+            picked.append(e)
+            seen.add(e["i"])
+    # the slice estimate is deliberately conservative, since fragments are
+    # usually shorter than FRAG. spend the slack on the most salient lines
+    # not already covered, rather than hand back budget.
+    picked += sorted((e for e in bucket if e["i"] not in seen),
+                     key=lambda e: (-e["sal"], -e["i"]))
     out, used = [], 0
-    for e in best:
+    for e in picked:
         frag = f"#{e['i']} {e['txt'][:FRAG]}"
         if used + len(frag) + 3 > allow:
             break
-        out.append(frag)
+        out.append((e["i"], frag))
         used += len(frag) + 3
+    out.sort()                                   # oldest first, as the log reads
     more = len(bucket) - len(out)
-    return " · ".join(out) + (f"  (+{more} more)" if more > 0 else "")
+    return " · ".join(f for _, f in out) + (f"  (+{more} more)" if more > 0 else "")
 
 
 def render():
