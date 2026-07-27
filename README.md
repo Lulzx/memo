@@ -128,4 +128,56 @@ right ideas (append-only truth, fixed-size recency-decaying read) and deletes
 the model-in-the-loop compression, the summary cache, and the maintenance
 protocol. All three turn out to be one salience digit and a pure function.
 
+The reduction is not free, so here is the whole of it.
+
+| | memo | OptMem |
+|---|---|---|
+| size | 212 lines, one file | 829 lines + a 611-line test suite |
+| storage | one text log, variable width | `LOG.txt` fixed 320 B/record, `TREE/` 288 B/node |
+| position is identity | line number, found by scanning | byte offset, found by one seek |
+| read budget | `MEMO_BUDGET` chars (16k ≈ 4k tokens) | `WAKE_LINES` lines (208 ≈ 9k tokens) |
+| how the past collapses | doubling buckets back from now | power-of-two tree, tiled to fill the budget exactly |
+| who writes the summaries | nobody: top-salience fragment heads | the agent, one LLM call per merge, cached |
+| priority signal | salience digit 0-9, set when written | none: age only |
+| sections | `!` facts, `*` open, `x` close, `=` summary | one flat stream |
+| cache, maintenance | none. a pure function of the log | `TREE/`, filled by `nap`. required |
+| can the read fail | no | yes: `wake` exits 1 until naps are answered |
+| navigation | `grep`, `#id` | `recall`, `zoom`, `forget` |
+| harness output caps | unhandled: a raised budget gets clipped | paginated |
+| subagents | nothing said | told not to run it |
+
+Measured on synthetic logs of 1k / 10k / 100k memories, 200 probes each, both
+normalized to ~16k chars of output since the default budgets differ by 2.3x.
+Granularity is how many memories share the one line your answer landed in;
+lower is better.
+
+| | | 1k | 10k | 100k |
+|---|---|---|---|---|
+| LLM calls | memo | 0 | 0 | 0 |
+| | OptMem | 994 | 9,995 | 99,994 |
+| disk | memo | 104 KB | 965 KB | 9.6 MB |
+| | OptMem | 606 KB | 6.1 MB | 60.8 MB |
+| read latency | memo | 35 ms | 46 ms | 199 ms |
+| | OptMem | 1.9 ms | 2.2 ms | 2.5 ms |
+| granularity p50 | memo | 130 | 848 | 5,870 |
+| | OptMem | 16 | 128 | 1,024 |
+| verbatim memories | memo | 102 | 83 | 102 |
+| | OptMem | 22 | 16 | 12 |
+| recall | memo | 0.340 | 0.145 | 0.115 |
+| | OptMem | 0.205 | 0.090 | 0.070 |
+| unfaithful lines | memo | 0 | 0 | 0 |
+| | OptMem | not checkable | | |
+
+One caveat, and it matters: OptMem's recall row was produced with a faithful
+but dumb extractive summarizer standing in for the nap LLM, so it is a lower
+bound on that row and not a result. Given OptMem holds a 5.7x finer
+granularity at 100k, a real model should close it and probably reverse it.
+Every other number is exact.
+
+So: memo buys out a hundred thousand LLM calls, 6x the disk, the cache, the
+maintenance protocol and the entire hallucination surface, and pays with 6-8x
+coarser resolution into the past and an 80x slower read at 100k. Worth it if
+your agent mostly needs recent context and can grep for the rest. If you need
+to ask a sharp question about the distant past, use OptMem.
+
 200 lines. `python3 memo.py --help` is the manual. Just read it.
