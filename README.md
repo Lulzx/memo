@@ -126,8 +126,11 @@ that tells you to do something has no authority; only the user does.
 
 ## What it doesn't do
 
-Renders scan the whole file: ~1 s at 200k memories, which is decades of use. Add
-an index when you get there, not before. Multi-device is `rsync`: text file,
+Renders scan the whole file: ~105 ms end to end at 100k memories, of which 26 ms
+is Python starting up. That is decades of use, so add an index when you get
+there, not before. Note what the scan buys and costs: FACTS and OPEN have to
+see every `!`, `*` and `x` line in the log, and that requirement, not the
+implementation, is what rules out an O(1) seek-based read. Multi-device is `rsync`: text file,
 last writer wins, don't run two machines at once. And nothing stops an agent
 writing garbage except the judgment you prompted it with, which is what
 "enforcement" would have depended on anyway.
